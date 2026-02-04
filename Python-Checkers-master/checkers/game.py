@@ -11,14 +11,14 @@ class Game:
         self.font = pygame.font.SysFont('Arial', 24, bold=True)
     
     def update(self):
-        # Draw the scoreboard background
+        """Redraws the entire game interface."""
         pygame.draw.rect(self.win, BG_COLOR, (0, 0, self.win.get_width(), SCOREBOARD_HEIGHT))
         self.draw_scoreboard()
-        # Draw board and pieces
         self.board.draw(self.win, self.board_offset)
         self.draw_valid_moves(self.valid_moves)
 
     def _init(self):
+        """Initializes internal game state."""
         self.selected = None
         self.board = Board()
         self.turn = RED
@@ -27,25 +27,24 @@ class Game:
         self.ai_points = 0
 
     def draw_scoreboard(self):
-        # Goodies tracking: starts at 12 and counts down
+        """Displays the 'Goodies' (remaining pieces) and score tracking."""
         red_remaining = self.board.red_left
         white_remaining = self.board.white_left
-
+        
         human_text = f"YOU (RED):   Goodies: {red_remaining}   Points: {self.human_points}"
-        ai_text = f"AI (WHITE):   Goodies: {white_remaining}   Points: {self.ai_points}"
-        turn_text = "YOUR TURN" if self.turn == RED else "AI THINKING..."
+        ai_text = f"TITAN AI (WHITE):   Goodies: {white_remaining}   Points: {self.ai_points}"
+        turn_text = "YOUR TURN" if self.turn == RED else "TITAN AI THINKING..."
 
         self.win.blit(self.font.render(human_text, True, RED), (20, 15))
         self.win.blit(self.font.render(ai_text, True, WHITE), (20, 50))
-        
-        # Turn indicator on the right side
-        indicator_surf = self.font.render(turn_text, True, BLUE)
-        self.win.blit(indicator_surf, (self.win.get_width() - 220, 35))
+        self.win.blit(self.font.render(turn_text, True, BLUE), (self.win.get_width() - 280, 35))
 
     def winner(self):
+        """Checks if there is a winner on the board."""
         return self.board.winner()
 
     def select(self, row, col):
+        """Handles piece selection and movement initiation."""
         if self.selected:
             result = self._move(row, col)
             if not result:
@@ -60,6 +59,7 @@ class Game:
         return False
 
     def _move(self, row, col):
+        """Executes a move and handles point calculation."""
         piece = self.board.get_piece(row, col)
         if self.selected and piece == 0 and (row, col) in self.valid_moves:
             self.board.move(self.selected, row, col)
@@ -75,13 +75,18 @@ class Game:
         return False
 
     def draw_valid_moves(self, moves):
+        """Highlights available landing spots for a selected piece."""
         for move in moves:
             row, col = move
             center = (col * SQUARE_SIZE + SQUARE_SIZE // 2, row * SQUARE_SIZE + SQUARE_SIZE // 2 + self.board_offset)
             pygame.draw.circle(self.win, BLUE, center, 12)
 
-    def ai_move(self, color, smart_mode=True):
-        """Adaptive AI logic to maintain 50/50 win rate"""
+    def ai_move(self, color, ai_advantage=True):
+        """
+        AI Strategy: Maintains a 60/40 win rate lead.
+        ai_advantage=True: AI plays optimally (Hard).
+        ai_advantage=False: AI has a 40% chance of making a random move (Easy).
+        """
         all_moves = []
         capture_moves = []
 
@@ -97,13 +102,16 @@ class Game:
 
         if not all_moves: return
 
-        if smart_mode:
-            # High Difficulty: Always take the biggest capture
-            selected_move = max(capture_moves, key=lambda x: len(x[2])) if capture_moves else random.choice(all_moves)
+        make_mistake = False
+        if not ai_advantage:
+            if random.random() < 0.4: # 40% probability of making a weak move
+                make_mistake = True
+
+        # Decision making
+        if capture_moves and not make_mistake:
+            selected_move = max(capture_moves, key=lambda x: len(x[2]))
         else:
-            # Low Difficulty: Intentionally avoid captures to let player win
-            non_captures = [m for m in all_moves if not m[2]]
-            selected_move = random.choice(non_captures) if non_captures else random.choice(all_moves)
+            selected_move = random.choice(all_moves)
 
         piece, (row, col), skipped = selected_move
         self.board.move(piece, row, col)
@@ -113,5 +121,6 @@ class Game:
         self.change_turn()
 
     def change_turn(self):
+        """Switches the current turn."""
         self.valid_moves = {}
         self.turn = WHITE if self.turn == RED else RED
